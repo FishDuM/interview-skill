@@ -1,6 +1,5 @@
 """知识库扫描器 —— 扫描 doc/*.{md,txt,pdf}，提取关键词和章节索引。"""
 import re
-import sys
 from pathlib import Path
 from shared import DOC_DIR, write_json
 
@@ -11,7 +10,7 @@ def scan_markdown(file_path: Path) -> dict:
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except Exception:
-        return {"file": str(file_path.name), "type": "markdown", "sections": [], "keywords": []}
+        return {"file": str(file_path.name), "type": "markdown", "sections": [], "keywords": [], "preview": ""}
 
     sections = []
     for m in re.finditer(r'^(#{1,4})\s+(.+)$', content, re.MULTILINE):
@@ -36,7 +35,7 @@ def scan_text(file_path: Path) -> dict:
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
     except Exception:
-        return {"file": str(file_path.name), "type": "text", "keywords": []}
+        return {"file": str(file_path.name), "type": "text", "keywords": [], "preview": ""}
 
     keywords = extract_tech_keywords(content)
     return {

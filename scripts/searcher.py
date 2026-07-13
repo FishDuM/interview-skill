@@ -12,7 +12,7 @@ def search_in_project(query: str, project_name: str | None = None) -> list[dict]
     # 从已生成的索引中获取文件列表
     index = read_json("project_index.json")
     if not index or "projects" not in index:
-        return [{"error": "未找到项目索引，请先运行 indexer.py"}]
+        return []  # 返回空列表让调用方通过 match_count: 0 判断
 
     projects_to_search = (
         [project_name] if project_name and project_name in index["projects"]
@@ -45,20 +45,22 @@ def search_in_project(query: str, project_name: str | None = None) -> list[dict]
                         "project": proj_name,
                     })
 
-                    if len(matches) >= 20:  # 最多返回 20 条
-                        return matches
+                    if len(matches) >= 20:
+                        break  # 只跳出内层文件循环
+            if len(matches) >= 20:
+                break  # 跳出项目循环，不再搜索后续项目
 
     return matches
 
 
 def main():
     parser = argparse.ArgumentParser(description="面试中搜索项目代码")
-    parser.add_argument("--query", "-q", required=True, help="搜索关键词或正则")
+    parser.add_argument("--query", "-q", required=True, help="搜索关键词")
     parser.add_argument("--project", "-p", default=None, help="指定项目名（可选）")
     args = parser.parse_args()
 
     if not PROJECTS_DIR.exists():
-        print(json.dumps({"matches": [], "error": "projects/ 目录不存在"}, ensure_ascii=False))
+        print(json.dumps({"matches": [], "match_count": 0, "error": "projects/ 目录不存在"}, ensure_ascii=False, indent=2))
         return
 
     matches = search_in_project(args.query, args.project)
@@ -67,6 +69,8 @@ def main():
         "match_count": len(matches),
         "matches": matches,
     }
+    if not matches:
+        result["error"] = "未找到匹配结果，请确认项目已通过 indexer.py 索引"
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
