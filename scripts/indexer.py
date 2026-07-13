@@ -22,13 +22,13 @@ EXT_LANG = {
 
 # 框架检测关键词
 FRAMEWORK_SIGNATURES = {
-    "spring-boot": ["pom.xml", "build.gradle", "application.properties", "application.yml"],
+    "spring-boot": ["application.properties", "application.yml"],
     "spring": ["pom.xml", "build.gradle"],
-    "mybatis": ["mybatis-config.xml", "mapper"],
-    "vue": ["vue.config.js", "vite.config", "package.json"],
-    "react": ["package.json"],
-    "next.js": ["next.config", "package.json"],
-    "express": ["package.json"],
+    "mybatis": ["mybatis-config.xml"],
+    "vue": ["vue.config.js", "vite.config.js", "vite.config.ts"],
+    "react": [".jsx", ".tsx"],
+    "next.js": ["next.config.js", "next.config.mjs", "next.config.ts"],
+    "express": ["app.js", "server.js"],
     "django": ["settings.py", "urls.py"],
     "flask": ["app.py"],
 }
@@ -47,18 +47,23 @@ def parse_java_file(file_path: Path) -> dict:
         return {"file": str(file_path.relative_to(PROJECTS_DIR.parent)), "classes": []}
 
     classes = []
-    # 匹配 class/interface/enum 声明
+    # 匹配 class/interface/enum 声明及其所在行
+    class_positions = []
     for m in re.finditer(
         r'(?:public\s+)?(?:abstract\s+)?(?:static\s+)?(class|interface|enum)\s+(\w+)',
         content
     ):
-        class_type = m.group(1)
-        class_name = m.group(2)
-        methods = re.findall(r'(?:public|private|protected)\s+\w+\s+(\w+)\s*\(', content)
+        class_positions.append((m.start(), m.group(1), m.group(2)))
+
+    # 提取每个类的方法（限定在类体范围内）
+    for idx, (pos, class_type, class_name) in enumerate(class_positions):
+        end_pos = class_positions[idx + 1][0] if idx + 1 < len(class_positions) else len(content)
+        class_body = content[pos:end_pos]
+        methods = re.findall(r'(?:public|private|protected)\s+(?:\w+\s+)*(\w+)\s*\(', class_body)
         classes.append({
             "name": class_name,
             "type": class_type,
-            "methods": list(set(methods))[:30],  # 去重 + 截断
+            "methods": list(set(methods))[:30],
         })
 
     return {
@@ -129,10 +134,21 @@ def parse_vue_file(file_path: Path) -> dict:
 
 def detect_frameworks(project_dir: Path) -> list[str]:
     """根据项目文件结构检测框架。"""
+    # 收集项目根目录下的所有文件名（只扫一层，避免进 node_modules）
+    root_files = set()
+    for entry in project_dir.iterdir():
+        if entry.is_file() and not entry.name.startswith("."):
+            root_files.add(entry.name)
+        elif entry.is_dir() and not entry.name.startswith("."):
+            if entry.name not in ("node_modules", "target", "build", "dist", ".git"):
+                for sub_entry in entry.iterdir():
+                    if sub_entry.is_file():
+                        root_files.add(sub_entry.name)
+
     found = []
     for framework, signatures in FRAMEWORK_SIGNATURES.items():
         for sig in signatures:
-            if list(project_dir.rglob(sig)):
+            if sig in root_files or any(f.endswith(sig) for f in root_files):
                 found.append(framework)
                 break
     return found
