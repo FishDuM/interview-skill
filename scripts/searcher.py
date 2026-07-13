@@ -1,7 +1,6 @@
 """实时代码搜索工具 —— 面试中 Claude 用此脚本搜索项目代码。"""
 import argparse
 import json
-from pathlib import Path
 from shared import PROJECTS_DIR, read_json
 
 
@@ -36,7 +35,7 @@ def search_in_project(query: str, project_name: str | None = None) -> list[dict]
             for i, line in enumerate(lines):
                 if keyword_lower in line.lower():
                     start = max(0, i - 2)
-                    end = min(len(lines), i + 3)
+                    end = min(len(lines), i + 4)
                     context_lines = lines[start:end]
 
                     matches.append({
