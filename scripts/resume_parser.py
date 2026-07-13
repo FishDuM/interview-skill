@@ -26,7 +26,7 @@ def parse_resume_fields(text: str) -> dict:
     使用启发式规则匹配，不依赖完美解析 —— 大模型会在 skill 中二次加工。
     """
     lines = text.strip().split("\n")
-    lines = [l.strip() for l in lines if l.strip()]
+    lines = [l.strip() for l in lines]  # 保留空行用于段落分割
 
     result = {
         "raw_text": text[:3000],  # 完整文本（截断到 3000 字以防太长）
@@ -86,6 +86,15 @@ def parse_resume_fields(text: str) -> dict:
                 })
             project_lines = []
             in_project = False
+
+    # 尾部 flush：文件结尾可能没有空行
+    if in_project and len(project_lines) > 1:
+        result["projects"].append({
+            "name": project_lines[0][:80],
+            "description": " ".join(project_lines[1:6])[:500],
+            "tech_stack": [],
+            "star_questions": generate_star_questions(project_lines[0], " ".join(project_lines[1:6])),
+        })
 
     # 工作经历
     work_keywords = ["工作经历", "Work Experience", "WORK", "实习", "Internship"]
