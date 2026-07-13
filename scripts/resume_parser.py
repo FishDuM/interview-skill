@@ -150,11 +150,11 @@ def main():
     if len(pdf_files) > 1:
         print(f"发现多个 PDF，使用第一个: {pdf_path.name}")
 
-    print(f"📄 正在解析: {pdf_path.name}")
+    print(f"[*] 正在解析: {pdf_path.name}")
     text = extract_text_from_pdf(pdf_path)
     resume = parse_resume_fields(text)
     write_json("resume.json", resume)
-    print(f"✅ 简历已解析并保存到 data/resume.json")
+    print(f"[OK] 简历已解析并保存到 data/resume.json")
     print(resume["summary"])
 
 

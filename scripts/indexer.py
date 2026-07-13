@@ -229,7 +229,7 @@ def main():
         "summary": summary,
     }
     write_json("project_index.json", result)
-    print(f"✅ 已索引 {len(projects)} 个项目，共 {sum(p['file_count'] for p in projects)} 个文件")
+    print(f"[OK] 已索引 {len(projects)} 个项目，共 {sum(p['file_count'] for p in projects)} 个文件")
     print(summary)
 
 

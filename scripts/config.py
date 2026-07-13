@@ -97,7 +97,7 @@ def pick(options: list, prompt: str) -> str:
 
 def main():
     console.print(Panel.fit(
-        "[bold green]🎯 面试配置向导[/bold green]\n"
+        "[bold green][Interview] 面试配置向导[/bold green]\n"
         "请根据提示选择你的面试偏好，完成后生成面试配置",
         border_style="green"
     ))
@@ -113,7 +113,7 @@ def main():
     config["interviewer_style"] = pick(INTERVIEWER_STYLES, "【7/7】请选择面试官风格：")
 
     # 显示摘要
-    table = Table(title="📋 面试配置摘要", border_style="cyan")
+    table = Table(title="[Interview] 面试配置摘要", border_style="cyan")
     table.add_column("配置项", style="cyan")
     table.add_column("选择", style="green")
 
@@ -133,7 +133,7 @@ def main():
         sys.exit(0)
 
     write_json("config.json", config)
-    console.print(f"\n[bold green]✅ 配置已保存到 data/config.json[/bold green]")
+    console.print(f"\n[bold green][OK] 配置已保存到 data/config.json[/bold green]")
 
 
 if __name__ == "__main__":
