@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="README.md">中文</a>
+  &nbsp;|&nbsp;
+  <a href="README.en.md">English</a>
+</p>
+
+---
+
 # 🎯 Interview Skill — プログラマー向け技術面接シミュレーター
 
 ## 概要
