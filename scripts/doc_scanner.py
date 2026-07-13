@@ -1,7 +1,7 @@
 """知识库扫描器 —— 扫描 doc/*.{md,txt,pdf}，提取关键词和章节索引。"""
 import re
 from pathlib import Path
-from shared import DOC_DIR, write_json
+from shared import DOC_DIR, write_json, ensure_deps
 
 
 def scan_markdown(file_path: Path) -> dict:
@@ -48,8 +48,9 @@ def scan_text(file_path: Path) -> dict:
 
 def scan_pdf(file_path: Path) -> dict:
     """扫描 PDF 文件，提取文本。"""
+    ensure_deps("PyMuPDF")
+    import fitz
     try:
-        import fitz
         doc = fitz.open(str(file_path))
         text = ""
         for page in doc:
@@ -86,7 +87,8 @@ def extract_tech_keywords(text: str) -> list[str]:
     found = set()
     for pattern in patterns:
         for m in re.finditer(pattern, text, re.IGNORECASE):
-            found.add(m.group(0))
+            # 统一转小写去重，避免 "Java" 和 "java" 同时出现
+            found.add(m.group(0).lower())
     return sorted(found)[:40]
 
 
@@ -115,11 +117,11 @@ def main():
             continue
         suffix = file_path.suffix.lower()
 
-        if suffix in (".md", ".markdown"):
+        if suffix in (".md", ".markdown", ".MD", ".MARKDOWN"):
             documents.append(scan_markdown(file_path))
-        elif suffix in (".txt", ".text"):
+        elif suffix in (".txt", ".text", ".TXT", ".TEXT"):
             documents.append(scan_text(file_path))
-        elif suffix == ".pdf":
+        elif suffix in (".pdf", ".PDF"):
             documents.append(scan_pdf(file_path))
         else:
             # 跳过不支持的文件

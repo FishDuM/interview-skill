@@ -20,6 +20,17 @@ EXT_LANG = {
     ".properties": "properties",
 }
 
+
+def _strip_comments_and_strings(text: str) -> str:
+    """移除 Java 中的注释和字符串字面量，防止正则误匹配。"""
+    # 移除 /* ... */ 注释
+    text = re.sub(r'/\*[\s\S]*?\*/', '', text)
+    # 移除 // 注释
+    text = re.sub(r'//[^\n]*', '', text)
+    # 用占位符替换字符串字面量（不改变行号）
+    text = re.sub(r'"[^"\\]*(?:\\.[^"\\]*)*"', '""', text)
+    return text
+
 # 框架检测关键词
 FRAMEWORK_SIGNATURES = {
     "spring-boot": ["application.properties", "application.yml"],
@@ -47,11 +58,12 @@ def parse_java_file(file_path: Path) -> dict:
         return {"file": str(file_path.relative_to(PROJECTS_DIR.parent)), "classes": []}
 
     classes = []
-    # 匹配 class/interface/enum 声明及其所在行
+    # 排除注释/字符串中的误匹配后再匹配 class/interface/enum 声明
+    code_only = _strip_comments_and_strings(content)
     class_positions = []
     for m in re.finditer(
         r'(?:public\s+)?(?:abstract\s+)?(?:static\s+)?(class|interface|enum)\s+(\w+)',
-        content
+        code_only
     ):
         class_positions.append((m.start(), m.group(1), m.group(2)))
 
@@ -59,7 +71,7 @@ def parse_java_file(file_path: Path) -> dict:
     for idx, (pos, class_type, class_name) in enumerate(class_positions):
         end_pos = class_positions[idx + 1][0] if idx + 1 < len(class_positions) else len(content)
         class_body = content[pos:end_pos]
-        methods = re.findall(r'(?:public|private|protected)\s+(?:\w+\s+)*(\w+)\s*\(', class_body)
+        methods = re.findall(r'(?:(?:public|private|protected)\s+)?(?:\w+\s+)*(\w+)\s*\(', class_body)
         classes.append({
             "name": class_name,
             "type": class_type,
@@ -133,17 +145,15 @@ def parse_vue_file(file_path: Path) -> dict:
 
 
 def detect_frameworks(project_dir: Path) -> list[str]:
-    """根据项目文件结构检测框架。"""
-    # 收集项目根目录下的所有文件名（只扫一层，避免进 node_modules）
+    """根据项目文件结构检测框架（递归全部子目录，跳过 node_modules 等）。"""
     root_files = set()
-    for entry in project_dir.iterdir():
-        if entry.is_file() and not entry.name.startswith("."):
-            root_files.add(entry.name)
-        elif entry.is_dir() and not entry.name.startswith("."):
-            if entry.name not in ("node_modules", "target", "build", "dist", ".git"):
-                for sub_entry in entry.iterdir():
-                    if sub_entry.is_file():
-                        root_files.add(sub_entry.name)
+    for entry in project_dir.rglob("*"):
+        if entry.is_dir():
+            continue
+        if any(part.startswith(".") or part in ("node_modules", "target", "build", "dist", ".git")
+               for part in entry.relative_to(project_dir).parts):
+            continue
+        root_files.add(entry.name)
 
     found = []
     for framework, signatures in FRAMEWORK_SIGNATURES.items():

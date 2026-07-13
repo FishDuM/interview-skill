@@ -1,13 +1,10 @@
 """简历解析器 —— 解析 resume/*.pdf，提取关键信息并生成 STAR 面试题。"""
 import sys
 from pathlib import Path
-from shared import RESUME_DIR, write_json
+from shared import RESUME_DIR, write_json, ensure_deps
 
-try:
-    import fitz  # PyMuPDF
-except ImportError:
-    print("请先安装依赖: pip install PyMuPDF")
-    sys.exit(1)
+ensure_deps("PyMuPDF")
+import fitz
 
 
 def extract_text_from_pdf(pdf_path: Path) -> str:
@@ -67,34 +64,50 @@ def parse_resume_fields(text: str) -> dict:
     result["education"] = edu_sections[:5]
 
     # 项目经验：匹配 "项目"、"Project"、"经验" 等关键词周边段落
+    # 用关键词匹配 + 连续段落边界判断来识别项目
     project_keywords = ["项目", "Project", "PROJECT"]
+    project_end_keywords = ["工作经历", "Work Experience", "教育经历", "Education", "技能", "Skills"]
     in_project = False
     project_lines = []
+    seen_project_names = set()
+
+    def _flush_project():
+        nonlocal project_lines
+        if len(project_lines) < 2:
+            project_lines = []
+            return
+        name = project_lines[0][:80]
+        # 去重：同名项目只保留第一个
+        if name in seen_project_names:
+            project_lines = []
+            return
+        seen_project_names.add(name)
+        desc_text = " ".join(project_lines[1:6])[:500]
+        tech_stack = [s for s in skill_keywords if s.lower() in desc_text.lower()]
+        result["projects"].append({
+            "name": name,
+            "description": desc_text,
+            "tech_stack": tech_stack,
+            "star_questions": generate_star_questions(project_lines[0], desc_text),
+        })
+        project_lines = []
+
     for line in lines:
+        # 遇到新项目行
         if any(kw in line for kw in project_keywords):
+            _flush_project()
             in_project = True
             project_lines.append(line)
-        elif in_project and line:
+        # 遇到非空且非项目开关行的段落延续行
+        elif in_project and line and not any(kw in line for kw in project_end_keywords):
             project_lines.append(line)
-        elif in_project and not line:
-            if len(project_lines) > 1:
-                result["projects"].append({
-                    "name": project_lines[0][:80],
-                    "description": " ".join(project_lines[1:6])[:500],
-                    "tech_stack": [],
-                    "star_questions": generate_star_questions(project_lines[0], " ".join(project_lines[1:6])),
-                })
-            project_lines = []
+        elif in_project:
+            # 遇到空行或下一个章节关键词 → 结束当前项目
+            _flush_project()
             in_project = False
 
-    # 尾部 flush：文件结尾可能没有空行
-    if in_project and len(project_lines) > 1:
-        result["projects"].append({
-            "name": project_lines[0][:80],
-            "description": " ".join(project_lines[1:6])[:500],
-            "tech_stack": [],
-            "star_questions": generate_star_questions(project_lines[0], " ".join(project_lines[1:6])),
-        })
+    # 尾部 flush：文件结尾可能没有空行且没有章节分隔
+    _flush_project()
 
     # 工作经历
     work_keywords = ["工作经历", "Work Experience", "WORK", "实习", "Internship"]

@@ -1,2 +1,3 @@
-rich>=13.0.0
+# interview-skill 依赖
+# 所有依赖在脚本首次运行时自动安装，无需手动 pip install
 PyMuPDF>=1.23.0

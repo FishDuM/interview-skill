@@ -9,7 +9,7 @@ description: 程序员技术面试模拟器。触发词：/intv，开始面试�
 
 ## 面试前准备
 
-用户触发 `/intv` 后，你 **必须先依次执行** 以下 Python 脚本完成准备：
+用户触发 `/intv` 后，你 **必须先依次执行** 以下 Python 脚本完成准备（脚本会自动安装所需依赖，无需手动 pip install）：
 
 ```bash
 python scripts/config.py
